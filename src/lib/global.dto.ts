@@ -55,13 +55,13 @@ export interface SavedJobsDTO {
 
 export interface JobDTO extends CreateJobDTO {
   id: string;
-  companyId: string;
   status: JobStatus;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface CreateJobDTO {
+  companyId: string;
   jobPosition: string;
   jobDescription: string | null;
   maxSalary: number | null;
@@ -89,5 +89,18 @@ export interface CompanyDTO extends CreateCompany {
   updatedAt: Date;
 }
 
+export interface UserCompany {
+  companyId: string;
+  employerId: string;
+}
+
+export interface editJobModelParams {
+  jobId: string;
+  jobData: EditJobDTO;
+}
+
+export interface JobParams {
+  jobId: string;
+}
 export type EditJobDTO = CreateJobDTO;
 export type EditCompanyDTO = CreateCompany;
