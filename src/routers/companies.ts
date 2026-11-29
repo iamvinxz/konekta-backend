@@ -13,9 +13,15 @@ import { Router } from "express";
 const router = Router();
 
 router.get("/", authenticate, getCompanies);
-router.get("/:id/jobs", authenticate, getJobsPerCompany);
+router.get("/:companyId/jobs", authenticate, getJobsPerCompany);
 router.post("/", authenticate, employerPage, validateCompany, createCompany);
-router.post("/:id/jobs", authenticate, employerPage, validateJob, createJob);
+router.post(
+  "/:companyId/jobs",
+  authenticate,
+  employerPage,
+  validateJob,
+  createJob,
+);
 router.delete("/:id", authenticate, employerPage, deleteCompany);
 router.patch("/:id", authenticate, employerPage, validateCompany, editCompany);
 
