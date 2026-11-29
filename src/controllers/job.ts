@@ -4,10 +4,17 @@ import type {
   CreateJobDTO,
   JobDTO,
   EditJobDTO,
-  JobQueryParams,
 } from "@/lib/global.dto.js";
-import { prisma } from "@/lib/prisma.js";
-import type { Request, Response } from "express";
+import { findUserCompanyModel } from "@/models/company.js";
+import {
+  createJobModel,
+  deleteJobModel,
+  findJobModel,
+  findJobByIdModel,
+  findJobPerCompanyModel,
+  editJobModel,
+} from "@/models/job.js";
+import type { Request, Response } from "express-serve-static-core";
 
 export const getAllJobs = async (
   req: Request<
@@ -21,9 +28,7 @@ export const getAllJobs = async (
   try {
     const { status, employmentType } = req.query;
 
-    const jobs: JobDTO[] = await prisma.job.findMany({
-      where: { status, employmentType },
-    });
+    const jobs: JobDTO[] = await findJobModel({ status, employmentType });
 
     return res.status(200).send({
       success: true,
@@ -40,15 +45,13 @@ export const getAllJobs = async (
 };
 
 export const getJobsPerCompany = async (
-  req: Request<{ id: string }>,
+  req: Request<{ companyId: string }>,
   res: Response<ApiResponseDTO<JobDTO[]>>,
 ) => {
   try {
-    const { id } = req.params;
+    const { companyId } = req.params;
 
-    const jobs: JobDTO[] = await prisma.job.findMany({
-      where: { companyId: id },
-    });
+    const jobs: JobDTO[] = await findJobPerCompanyModel(companyId);
 
     return res.status(200).send({
       success: true,
@@ -65,13 +68,13 @@ export const getJobsPerCompany = async (
 };
 
 export const getJobById = async (
-  req: Request<{ id: string }>,
+  req: Request<{ jobId: string }>,
   res: Response<ApiResponseDTO<JobDTO>>,
 ) => {
   try {
-    const { id } = req.params;
+    const { jobId } = req.params;
 
-    const job: JobDTO | null = await prisma.job.findUnique({ where: { id } });
+    const job = await findJobByIdModel(jobId);
 
     if (!job) {
       return res
@@ -94,21 +97,14 @@ export const getJobById = async (
 };
 
 export const createJob = async (
-  req: Request<{ id: string }, {}, CreateJobDTO>,
+  req: Request<{ companyId: string }, {}, CreateJobDTO>,
   res: Response<ApiResponseDTO<JobDTO>>,
 ) => {
   try {
-    const {
-      jobPosition,
-      jobDescription,
-      minSalary,
-      maxSalary,
-      employmentType,
-    } = req.body;
-
-    const { id } = req.params; //company id
-    const company = await prisma.company.findUnique({
-      where: { id, employerId: req.user.id },
+    const { companyId } = req.params;
+    const company = await findUserCompanyModel({
+      companyId,
+      employerId: req.user.id,
     });
 
     if (!company) {
@@ -117,17 +113,7 @@ export const createJob = async (
         .send({ success: false, message: "Company profile not found." });
     }
 
-    const job: JobDTO = await prisma.job.create({
-      data: {
-        companyId: company.id,
-        jobPosition,
-        jobDescription,
-        maxSalary,
-        minSalary,
-        employmentType,
-        status: "open",
-      },
-    });
+    const job = await createJobModel({ ...req.body });
 
     return res.status(201).send({
       success: true,
@@ -144,18 +130,13 @@ export const createJob = async (
 };
 
 export const deleteJob = async (
-  req: Request<{ id: string }>,
+  req: Request<{ jobId: string }>,
   res: Response<ApiResponseDTO<{}>>,
 ) => {
   try {
-    const { id } = req.params;
-    const employerId = req.user.id;
+    const { jobId } = req.params;
 
-    //retrieve the job and its related company data
-    const job = await prisma.job.findUnique({
-      where: { id },
-      include: { company: { select: { employerId: true } } },
-    });
+    const job = await findJobByIdModel(jobId);
 
     if (!job) {
       return res
@@ -163,14 +144,14 @@ export const deleteJob = async (
         .send({ success: false, message: "Job not found." });
     }
 
-    if (job.company.employerId !== employerId) {
+    if (job.company.employerId !== req.user.id) {
       return res.status(403).send({
         success: false,
         message: "You are not authorized to delete this job.",
       });
     }
 
-    await prisma.job.delete({ where: { id } });
+    await deleteJobModel(jobId);
 
     return res
       .status(200)
@@ -185,23 +166,13 @@ export const deleteJob = async (
 };
 
 export const editJob = async (
-  req: Request<{ id: string }, {}, EditJobDTO>,
+  req: Request<{ jobId: string }, {}, EditJobDTO>,
   res: Response<ApiResponseDTO<JobDTO>>,
 ) => {
   try {
-    const { id } = req.params; //job id
-    const {
-      jobPosition,
-      jobDescription,
-      minSalary,
-      maxSalary,
-      employmentType,
-    } = req.body;
+    const { jobId } = req.params;
 
-    const job = await prisma.job.findUnique({
-      where: { id },
-      include: { company: { select: { employerId: true } } },
-    });
+    const job = await findJobByIdModel(jobId);
 
     if (job?.company.employerId !== req.user.id) {
       return res.status(403).send({
@@ -210,16 +181,7 @@ export const editJob = async (
       });
     }
 
-    const updatedJob: JobDTO = await prisma.job.update({
-      where: { id },
-      data: {
-        jobPosition,
-        jobDescription,
-        minSalary,
-        maxSalary,
-        employmentType,
-      },
-    });
+    const updatedJob: JobDTO = await editJobModel({ jobId, jobData: req.body });
 
     return res.status(200).send({
       success: true,
